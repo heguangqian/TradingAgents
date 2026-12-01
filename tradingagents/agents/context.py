@@ -2,6 +2,7 @@
 
 import functools
 import logging
+import os
 from collections.abc import Mapping
 from typing import Any
 
@@ -19,19 +20,27 @@ def get_language_instruction() -> str:
     analysts, researchers, debaters, research manager, trader, and
     portfolio manager — so a non-English run produces a fully localized
     report rather than a mix of languages.
+
+    ``TRADINGAGENTS_EXTRA_INSTRUCTION`` appends a study-specific instruction
+    (e.g. the data-gap ablation) to every agent prompt without editing the
+    individual analyst modules.
     """
     from tradingagents.dataflows.config import get_config
     lang = get_config().get("output_language", "English")
-    if lang.strip().lower() == "english":
-        return ""
-    # The labelled lines are read by the program, so they keep their English
-    # label and value: a translated rating line leaves the reader prose to
-    # search, where a negated rating ("not a Sell") reads as the call (#1435).
-    return (
-        f" Write your entire response in {lang}, except the labelled lines the format"
-        f" asks for (the \"**Rating**:\" line, \"FINAL TRANSACTION PROPOSAL:\"):"
-        f" keep their label and value in English, exactly as specified."
-    )
+    parts: list[str] = []
+    if lang.strip().lower() != "english":
+        # The labelled lines are read by the program, so they keep their English
+        # label and value: a translated rating line leaves the reader prose to
+        # search, where a negated rating ("not a Sell") reads as the call (#1435).
+        parts.append(
+            f" Write your entire response in {lang}, except the labelled lines the format"
+            f" asks for (the \"**Rating**:\" line, \"FINAL TRANSACTION PROPOSAL:\"):"
+            f" keep their label and value in English, exactly as specified."
+        )
+    extra = os.environ.get("TRADINGAGENTS_EXTRA_INSTRUCTION", "").strip()
+    if extra:
+        parts.append(" " + extra)
+    return "".join(parts)
 
 
 def opponent_argument_or_opening(text: str, opponent: str) -> str:
